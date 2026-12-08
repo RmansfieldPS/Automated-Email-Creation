@@ -20,7 +20,11 @@ name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: "0 14 */3 * *"   # every 3 days, 14:00 UTC (~9am ET)
+    # Daily. Was every 3 days, but the project paused anyway between a
+    # successful 25 Nov ping and a failed 28 Nov one, so 3 days was not enough
+    # (and the cause may not be plain inactivity at all — check the dashboard's
+    # stated pause reason before trusting this to be sufficient).
+    - cron: "0 14 * * *"     # 14:00 UTC (~9am ET)
   workflow_dispatch:          # and on demand from the Actions tab
 
 jobs:

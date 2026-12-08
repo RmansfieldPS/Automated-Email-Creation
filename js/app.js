@@ -36,7 +36,46 @@ function showToast(msg) {
     ME = session ? session.user : null;
     renderAuth();
   });
+  checkBackend();
 })();
+
+// ---------- backend health ----------
+// A paused Supabase project stops resolving in DNS, so every sign-in fails with
+// a bare "Failed to fetch" and people reasonably assume they typed the wrong
+// password. Detect it up front and say what is actually wrong.
+
+function isNetworkError(e) {
+  var m = String((e && e.message) || e || "");
+  return /failed to fetch|networkerror|load failed|fetch failed|name_not_resolved|aborted/i.test(m);
+}
+
+function showBackendDown() {
+  var el = $("backend-down");
+  if (el && el.classList.contains("hidden")) {
+    el.innerHTML = "<strong>The app is temporarily offline.</strong> Its database is unreachable, " +
+      "so nobody can sign in or create an account right now. <em>This is not your password.</em> " +
+      "Please let Ryan know, then try again once it is back.";
+    el.classList.remove("hidden");
+  }
+  var btn = $("login-btn");
+  if (btn) btn.disabled = true;
+}
+
+function checkBackend() {
+  if (!window.fetch || !window.AbortController) return;
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+  fetch(CFG.SUPABASE_URL + "/auth/v1/settings", {
+    headers: { apikey: CFG.SUPABASE_ANON_KEY },
+    signal: ctrl.signal,
+  }).then(function (r) {
+    clearTimeout(timer);
+    if (!r.ok) showBackendDown();
+  }).catch(function () {
+    clearTimeout(timer);
+    showBackendDown();
+  });
+}
 
 function renderAuth() {
   if (ME) {
@@ -81,7 +120,12 @@ function doLogin(e) {
     btn.disabled = true;
     sb.auth.signInWithPassword({ email: email, password: pass }).then(function (res) {
       btn.disabled = false;
-      if (res.error) loginMsg(res.error.message);
+      if (!res.error) return;
+      if (isNetworkError(res.error)) { showBackendDown(); return; }
+      loginMsg(res.error.message);
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (isNetworkError(e)) showBackendDown(); else loginMsg(String(e.message || e));
     });
     return;
   }
@@ -96,7 +140,10 @@ function doLogin(e) {
   btn.disabled = true;
   sb.auth.signUp({ email: email, password: pass }).then(function (res) {
     btn.disabled = false;
-    if (res.error) { loginMsg(res.error.message); return; }
+    if (res.error) {
+      if (isNetworkError(res.error)) showBackendDown(); else loginMsg(res.error.message);
+      return;
+    }
     var d = res.data || {};
     if (d.session) return; // email confirmation off: signed in already, onAuthStateChange takes over
     // Supabase masks "email already registered" as a success whose user has no
@@ -107,6 +154,9 @@ function doLogin(e) {
       return;
     }
     loginMsg("Account created. Check your email to confirm, then sign in.", true);
+  }).catch(function (e) {
+    btn.disabled = false;
+    if (isNetworkError(e)) showBackendDown(); else loginMsg(String(e.message || e));
   });
 }
 
