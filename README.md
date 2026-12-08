@@ -103,12 +103,27 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "apikey: <anon key>" \
   "https://<ref>.supabase.co/rest/v1/eb_templates?select=id&limit=1"   # want 200
 ```
 
-**Prevention:** `.github/workflows/keepalive.yml` pings the REST API every 3
-days (that counts as activity) and fails loudly if the project is down. It
-reads the URL and key from `js/config.js`, so it follows a project change
-automatically. GitHub disables scheduled workflows in repos idle for 60 days —
-re-enable under the Actions tab if that happens. The permanent fix is Supabase
-Pro ($25/mo), which never pauses.
+**Prevention (staying on the free tier):** `.github/workflows/keepalive.yml`
+runs daily and **writes** to `eb_heartbeat` (run `db/upgrade-heartbeat.sql`
+once to create it), falling back to a read if that table is missing. The write
+matters: the project paused on ~26 Nov 2026 — 7 days after a restore — even
+though read-only pings had succeeded 3 and 6 days earlier, so a `SELECT` did
+not reset Supabase's inactivity clock.
+
+Because one scheduled job is a single point of failure, add a **second,
+independent pinger** — a free service like cron-job.org or UptimeRobot hitting
+`https://<ref>.supabase.co/rest/v1/eb_templates?select=id&limit=1` with the
+anon key as both `apikey` and `Authorization: Bearer` headers. GitHub's
+scheduler can be delayed or skipped, and it disables schedules in repos idle
+60 days.
+
+**When it fails anyway:** a failing keepalive run emails the repo owner. Those
+emails are the early warning — four of them went unread in Nov/Dec 2026 while
+the app sat dead. The app itself now detects an unreachable backend on load
+and shows users a banner saying it is offline and not their password, so the
+failure is at least legible while you restore.
+
+The permanent fix remains Supabase Pro ($25/mo), which never pauses.
 
 **If the project was deleted rather than paused:** create a new Supabase
 project, run `db/setup-all.sql` (one idempotent script: tables, RLS, both

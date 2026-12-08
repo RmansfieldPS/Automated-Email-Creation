@@ -1,16 +1,26 @@
 # Keeps the Supabase project awake.
 #
-# Supabase free-tier projects pause after about a week with no API traffic, and
-# a paused project stops resolving in DNS entirely — the app just dies. This
+# Supabase free-tier projects pause after about a week of inactivity, and a
+# paused project stops resolving in DNS entirely, so the whole app dies. This
 # app is used in bursts (a few sends a month), so it idles past that easily.
-# That is exactly what happened in November 2026.
 #
-# This pings the REST API every 3 days, which counts as activity. The run fails
-# loudly on a bad response so GitHub emails you instead of failing silently.
+# History worth remembering:
+#   19 Nov  project restored after its first pause
+#   22 Nov  read-only ping OK
+#   25 Nov  read-only ping OK
+#   ~26 Nov project paused anyway (7 days after the restore)
+#   28 Nov  ping failed, and every run after it
+# So a SELECT every 3 days did NOT reset the inactivity clock. This now does a
+# WRITE (updating one row in eb_heartbeat), daily, which is real database
+# mutation rather than a read. Requires db/upgrade-heartbeat.sql; if that table
+# is missing the job falls back to the old read so it still pings something.
 #
 # Credentials come from js/config.js so there is one source of truth — point
 # the app at a different Supabase project and this follows automatically.
 # (The anon key is a public client key; it is committed on purpose.)
+#
+# A failing run emails the repo owner. Those emails are the early warning that
+# the project is down — do not let them go unread.
 #
 # NOTE: GitHub disables scheduled workflows in a repo with no activity for 60
 # days and emails you to re-enable. If this repo goes quiet that long, re-enable
@@ -20,11 +30,7 @@ name: Keep Supabase awake
 
 on:
   schedule:
-    # Daily. Was every 3 days, but the project paused anyway between a
-    # successful 25 Nov ping and a failed 28 Nov one, so 3 days was not enough
-    # (and the cause may not be plain inactivity at all — check the dashboard's
-    # stated pause reason before trusting this to be sufficient).
-    - cron: "0 14 * * *"     # 14:00 UTC (~9am ET)
+    - cron: "0 14 * * *"     # daily, 14:00 UTC (~9am ET)
   workflow_dispatch:          # and on demand from the Actions tab
 
 jobs:
@@ -33,26 +39,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Ping Supabase REST API
+      - name: Ping Supabase (write, with read fallback)
         run: |
-          set -euo pipefail
+          set -uo pipefail
           URL=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' js/config.js | head -1)
           KEY=$(grep -oE 'eyJ[A-Za-z0-9._-]+' js/config.js | head -1)
           if [ -z "$URL" ] || [ -z "$KEY" ]; then
             echo "Could not read SUPABASE_URL / anon key from js/config.js"
             exit 1
           fi
-          echo "Pinging $URL"
-          CODE=$(curl -s -o /tmp/body -w '%{http_code}' -m 30 \
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "Pinging $URL at $NOW"
+
+          # Preferred: write to the heartbeat row.
+          WCODE=$(curl -s -o /tmp/wbody -w '%{http_code}' -m 30 -X PATCH \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -H "Prefer: return=representation" \
+            "$URL/rest/v1/eb_heartbeat?id=eq.1" \
+            -d "{\"pinged_at\":\"$NOW\",\"source\":\"github-actions\"}" || echo 000)
+          echo "heartbeat write -> HTTP $WCODE"
+          cat /tmp/wbody 2>/dev/null || true
+          echo ""
+          if [ "$WCODE" = "200" ]; then
+            echo "Project is awake (write succeeded)."
+            exit 0
+          fi
+
+          # Fallback: plain read, so a missing table still pings the project.
+          RCODE=$(curl -s -o /tmp/rbody -w '%{http_code}' -m 30 \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
             "$URL/rest/v1/eb_templates?select=id&limit=1" || echo 000)
-          echo "HTTP $CODE"
-          cat /tmp/body || true
-          if [ "$CODE" != "200" ]; then
-            echo ""
-            echo "Supabase did not respond normally."
-            echo "HTTP 000 usually means the project is PAUSED or deleted —"
-            echo "open the Supabase dashboard and restore it."
+          echo "read fallback -> HTTP $RCODE"
+          cat /tmp/rbody 2>/dev/null || true
+          echo ""
+
+          if [ "$RCODE" = "200" ]; then
+            echo "WARNING: heartbeat write failed but the project is up."
+            echo "Run db/upgrade-heartbeat.sql so the ping does a write -"
+            echo "read-only pings have NOT been enough to prevent pausing."
             exit 1
           fi
-          echo "Project is awake."
+
+          echo "Supabase did not respond normally."
+          echo "HTTP 000 means the hostname does not resolve - the project is PAUSED."
+          echo "HTTP 521 means it is mid-restore or the database is down."
+          echo "Open the Supabase dashboard and restore it."
+          exit 1
