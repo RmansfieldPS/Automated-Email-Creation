@@ -49,7 +49,7 @@ drop policy if exists eb_run_read on eb_runs;
 create policy eb_run_read on eb_runs for select to authenticated
   using ((auth.jwt() ->> 'email') ilike '%@partssource.com');
 
--- Templates (Marketo ids verified 2026-11-19). Insert only if missing so this
+-- Templates (Marketo ids verified 2026-12-08). Insert only if missing so this
 -- file stays safe to re-run.
 insert into eb_templates (name, description, marketo_program_id, dest_folder_id, sort)
 select 'Basic Automated Email',
@@ -62,3 +62,11 @@ select 'PRO Win Announcement',
        'Customer win announcement: subject, hero, intro, body copy, CTA. First-name personalization stays automatic.',
        1238, 654, 2
 where not exists (select 1 from eb_templates where marketo_program_id = 1238);
+
+-- Program 1352 currently exposes only 'from name' and 'subject line'; its body
+-- modules are not tokenized. See db/add-onsource-basic.sql for the detail.
+insert into eb_templates (name, description, marketo_program_id, dest_folder_id, sort)
+select 'OnSource Basic Email',
+       'OnSource-branded modular email. Sets the from name and subject line; the body modules are built in the Marketo editor after cloning.',
+       1352, 654, 3
+where not exists (select 1 from eb_templates where marketo_program_id = 1352);

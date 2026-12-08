@@ -20,9 +20,26 @@ Browser (Netlify static)  →  Edge Function 'marketo' (JWT-gated, holds secrets
 - API user: `marketingtech@partssource.com` (LaunchPoint custom service).
 - REST endpoint: `https://278-GLN-894.mktorest.com`
 - App URL (deep links): `https://app-mlm2002.marketo.com`
-- Template program: **1164 "Basic Automated Email"** — tokens `SubjectLine`,
-  `Headline`, `Subheadline`, `Body Copy`, `CTA` (all `text`).
 - Clone destination: **folder 654 "Automated Email Creation"**.
+
+**Registered templates** (each is one row in `eb_templates`; the form is built
+from whatever My Tokens the program actually carries, so adding a token in
+Marketo adds a field with no code change):
+
+| Program | Name in app | Tokens today |
+|---|---|---|
+| 1164 | Basic Automated Email | `SubjectLine`, `Headline`, `Subheadline`, `Body Copy`, `CTA` (text) |
+| 1238 | PRO Win Announcement | 11 fillable + one `script block` the app filters out |
+| 1352 | OnSource Basic Email | `from name`, `subject line` only — see below |
+
+> **Program 1352 is only half tokenized** (checked 2026-12-08). Its email (1158)
+> references `{{my.from address}}` and `{{my.reply address}}`, but neither token
+> exists in the program or in folder 654, so a clone has no from/reply address
+> until they are created. Its body modules (headline, intro, stat cards, closing
+> copy, button, hero image) are plain `mktoText`/`mktoImg` regions with no
+> tokens, so the form cannot fill them — they are edited by hand in Marketo
+> after cloning. Tokenizing those modules is what makes this template pull its
+> weight.
 
 **Instance quirks (baked into the code — don't "fix" them back):**
 - `GET/POST /asset/v1/program/{id}/tokens.json` returns **610** here. Token
@@ -49,9 +66,10 @@ Browser (Netlify static)  →  Edge Function 'marketo' (JWT-gated, holds secrets
    - `MKTO_CLIENT_ID` = (LaunchPoint client id)
    - `MKTO_CLIENT_SECRET` = (LaunchPoint client secret)
    - `MKTO_APP_URL` = `https://app-mlm2002.marketo.com`
-4. Templates: `db/schema.sql` already inserts the pilot template
-   (program 1164 → folder 654). Add more rows later for new templates —
-   with 2+ active templates the picker screen appears automatically.
+4. Templates: `db/schema.sql` inserts the pilot template (program 1164 → folder
+   654); `db/add-win-announcement.sql` and `db/add-onsource-basic.sql` add the
+   others. `db/setup-all.sql` contains all three. Add more rows later for new
+   templates — with 2+ active templates the picker screen appears automatically.
 
 > **Never put the client secret in this repo or in any js/ file.** It lives
 > only in the Edge Function secrets.
