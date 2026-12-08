@@ -63,10 +63,10 @@ select 'PRO Win Announcement',
        1238, 654, 2
 where not exists (select 1 from eb_templates where marketo_program_id = 1238);
 
--- Program 1352 currently exposes only 'from name' and 'subject line'; its body
--- modules are not tokenized. See db/add-onsource-basic.sql for the detail.
+-- Program 1352 carries 14 text tokens covering the envelope and every body
+-- module. See db/add-onsource-basic.sql for the full mapping.
 insert into eb_templates (name, description, marketo_program_id, dest_folder_id, sort)
 select 'OnSource Basic Email',
-       'OnSource-branded modular email. Sets the from name and subject line; the body modules are built in the Marketo editor after cloning.',
+       'OnSource-branded modular email. Fills the whole send: from/reply, subject, eyebrow, headline, intro, two stat cards, body copy and the CTA button.',
        1352, 654, 3
 where not exists (select 1 from eb_templates where marketo_program_id = 1352);

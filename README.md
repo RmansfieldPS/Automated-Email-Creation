@@ -30,16 +30,25 @@ Marketo adds a field with no code change):
 |---|---|---|
 | 1164 | Basic Automated Email | `SubjectLine`, `Headline`, `Subheadline`, `Body Copy`, `CTA` (text) |
 | 1238 | PRO Win Announcement | 11 fillable + one `script block` the app filters out |
-| 1352 | OnSource Basic Email | `from name`, `subject line` only — see below |
+| 1352 | OnSource Basic Email | 14 text tokens — envelope + every body module |
 
-> **Program 1352 is only half tokenized** (checked 2026-12-08). Its email (1158)
-> references `{{my.from address}}` and `{{my.reply address}}`, but neither token
-> exists in the program or in folder 654, so a clone has no from/reply address
-> until they are created. Its body modules (headline, intro, stat cards, closing
-> copy, button, hero image) are plain `mktoText`/`mktoImg` regions with no
-> tokens, so the form cannot fill them — they are edited by hand in Marketo
-> after cloning. Tokenizing those modules is what makes this template pull its
-> weight.
+**Program 1352 token map** (verified against email 1158, 2026-12-08 — every
+token is referenced, nothing orphaned):
+
+| Token | Where it lands |
+|---|---|
+| `from name` / `from address` / `reply address` / `subject line` | email envelope fields |
+| `Eyebrow` | uppercase label above the headline |
+| `Headline` | `storyHeadline` (h2) |
+| `Intro Copy` | `storyBody` |
+| `Stat One` / `Stat One Desc` | left stat card |
+| `Stat Two` / `Stat Two Desc` | right stat card |
+| `Main Copy` | `storyBody2`, the closing copy block |
+| `CTA` / `CTA Link` | button label and href (both the HTML and the Outlook VML copy) |
+
+Still hardcoded in 1352 and therefore not form-driven: the hero image and its
+link, the OnSource header/footer, and the legal block. The preheader is empty
+(`preHeader: null`) — wiring it to a token would add inbox preview text.
 
 **Instance quirks (baked into the code — don't "fix" them back):**
 - `GET/POST /asset/v1/program/{id}/tokens.json` returns **610** here. Token
