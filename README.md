@@ -50,6 +50,31 @@ Still hardcoded in 1352 and therefore not form-driven: the hero image and its
 link, the OnSource header/footer, and the legal block. The preheader is empty
 (`preHeader: null`) — wiring it to a token would add inbox preview text.
 
+**Outstanding 1352 improvements that need the Marketo UI.** Each needs an edit
+to email 1158 itself, which the REST API surface available here cannot make —
+the token half alone would make things worse, so do both halves together:
+
+1. **Rich text for `Intro Copy` and `Main Copy`.** The modules currently read
+   `<p>{{my.Intro Copy}}<br /></p>`. Retyping the token as rich text *without*
+   removing that `<p>` wrapper yields nested `<p>` tags as soon as anyone
+   enters two paragraphs. Strip the wrapper in `storyBody` / `storyBody2` so
+   the module is just the token, then change the token type. The app shows its
+   rich text editor automatically for `rich text` tokens.
+2. **Hero image.** Replace the hardcoded `src` on `contentImage…` with
+   `{{my.Hero Image URL}}` and add that token. Name it with "Image URL" in it
+   and the app attaches its upload-to-Design-Studio button (see below).
+3. **Preheader.** Set the email's preheader field to `{{my.Preheader}}` and add
+   the token, so sends get inbox preview text instead of none.
+
+## Form field order
+
+Marketo returns My Tokens alphabetically and sets no author order (`sortOrder`
+is always null), which would put the CTA button above the subject line.
+`envelopeRank()` in `js/app.js` floats the envelope fields — subject, preheader,
+from name/address, reply address — to the top and leaves everything else in
+Marketo's order. Name matching is normalized, so `SubjectLine` (1164),
+`Subject Line` (1238) and `subject line` (1352) all sort the same.
+
 **Instance quirks (baked into the code — don't "fix" them back):**
 - `GET/POST /asset/v1/program/{id}/tokens.json` returns **610** here. Token
   reads/writes must use `/asset/v1/folder/{id}/tokens.json` with

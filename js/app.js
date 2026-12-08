@@ -192,6 +192,23 @@ function loadTemplates() {
     });
 }
 
+// Marketo returns My Tokens alphabetically and exposes no author-defined order
+// (every token's sortOrder comes back null), which lands the CTA button above
+// the subject line. Float the envelope fields to the top so the form reads the
+// way an email is actually written; everything else keeps Marketo's order,
+// since Array.sort is stable. Names are normalized, so 'SubjectLine' (1164)
+// and 'Subject Line' (1238) and 'subject line' (1352) all match.
+var ENVELOPE_ORDER = [
+  "subjectline", "preheader", "previewtext",
+  "fromname", "fromaddress", "fromemail",
+  "replyaddress", "replyto", "replyemail"
+];
+function envelopeRank(tk) {
+  var key = String((tk && tk.name) || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  var i = ENVELOPE_ORDER.indexOf(key);
+  return i === -1 ? ENVELOPE_ORDER.length : i;
+}
+
 function pickTemplate(id) {
   CUR_TPL = TEMPLATES.find(function (t) { return t.id === id; });
   if (!CUR_TPL) return;
@@ -209,7 +226,9 @@ function pickTemplate(id) {
       // 'script block' (Velocity personalization, e.g. first-name casing) —
       // those run at send time and must not appear in the form.
       var editable = ["text", "rich text", "date", "number", "score"];
-      CUR_TOKENS = (r.tokens || []).filter(function (t) { return editable.indexOf(t.type) !== -1; });
+      CUR_TOKENS = (r.tokens || [])
+        .filter(function (t) { return editable.indexOf(t.type) !== -1; })
+        .sort(function (a, b) { return envelopeRank(a) - envelopeRank(b); });
       renderTokenFields();
     })
     .catch(function (e) {
