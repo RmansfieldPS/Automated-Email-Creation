@@ -40,7 +40,7 @@
     </div>
   </header>
 
-  <main class="main">
+  <main id="main" class="main">
 
     <!-- ---- View: New Program (template picker + dynamic form) ---- -->
     <section id="view-new">
@@ -56,20 +56,25 @@
           <h2 id="builder-title"></h2>
           <p id="builder-desc" class="muted"></p>
         </div>
-        <form id="builder-form" onsubmit="doCreate(event)">
-          <div class="field">
-            <label for="f-name">New program name <span class="req">*</span></label>
-            <input id="f-name" type="text" required placeholder="e.g. 2026-08 | Depot Repair Promo">
+        <div class="builder-cols">
+          <div class="builder-main">
+            <form id="builder-form" onsubmit="doCreate(event)">
+              <div class="field">
+                <label for="f-name">New program name <span class="req">*</span></label>
+                <input id="f-name" type="text" required placeholder="e.g. 2026-08 | Depot Repair Promo">
+              </div>
+              <h3>Tokens</h3>
+              <p class="muted small">Pre-filled with the template's current values — edit what changes, leave the rest.</p>
+              <div id="token-fields"></div>
+              <div class="builder-actions">
+                <button id="create-btn" type="submit" class="btn btn-primary">Create program in Marketo</button>
+                <span id="create-status" class="muted"></span>
+              </div>
+            </form>
+            <div id="create-result" class="result hidden"></div>
           </div>
-          <h3>Tokens</h3>
-          <p class="muted small">Pre-filled with the template's current values — edit what changes, leave the rest.</p>
-          <div id="token-fields"></div>
-          <div class="builder-actions">
-            <button id="create-btn" type="submit" class="btn btn-primary">Create program in Marketo</button>
-            <span id="create-status" class="muted"></span>
-          </div>
-        </form>
-        <div id="create-result" class="result hidden"></div>
+          <aside id="token-map" class="token-map hidden" aria-label="Where each token appears in the email"></aside>
+        </div>
       </div>
     </section>
 

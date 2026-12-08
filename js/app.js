@@ -204,8 +204,7 @@ var ENVELOPE_ORDER = [
   "replyaddress", "replyto", "replyemail"
 ];
 function envelopeRank(tk) {
-  var key = String((tk && tk.name) || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  var i = ENVELOPE_ORDER.indexOf(key);
+  var i = ENVELOPE_ORDER.indexOf(tokenKey(tk && tk.name));
   return i === -1 ? ENVELOPE_ORDER.length : i;
 }
 
@@ -219,6 +218,7 @@ function pickTemplate(id) {
   $("builder-desc").textContent = CUR_TPL.description || "";
   $("f-name").value = "";
   $("create-result").classList.add("hidden");
+  renderTokenMap();
   $("token-fields").innerHTML = '<div class="empty">Fetching tokens from Marketo…</div>';
   callFn({ action: "tokens", programId: CUR_TPL.marketo_program_id })
     .then(function (r) {
@@ -240,6 +240,87 @@ function backToPicker() {
   $("builder").classList.add("hidden");
   $("tpl-picker").classList.remove("hidden");
   CUR_TPL = null; CUR_TOKENS = [];
+  renderTokenMap();
+}
+
+// ---------- token map ----------
+// A miniature of the finished email showing WHERE each token lands, so nobody
+// has to guess what "Stat Two Desc" means. Each map is a hand-drawn mirror of
+// one specific email's layout, so it is keyed by Marketo program id and simply
+// does not render for programs we have not drawn. Chips are clickable and
+// focus the matching form field.
+
+function tokenKey(name) {
+  return String(name == null ? "" : name).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Chip text is escaped; the click handler only ever receives the normalized
+// key, which is [a-z0-9] by construction and so is always attribute-safe.
+function tmapChip(name, cls) {
+  return '<button type="button" class="tmap-chip' + (cls ? " " + cls : "") +
+    '" onclick="focusToken(\'' + tokenKey(name) + '\')" title="Jump to this field">' +
+    "{{my." + esc(name) + "}}</button>";
+}
+
+function focusToken(key) {
+  // Only ever one field highlighted, however fast the chips are clicked.
+  var lit = document.querySelectorAll(".field-flash");
+  for (var n = 0; n < lit.length; n++) lit[n].classList.remove("field-flash");
+  for (var i = 0; i < CUR_TOKENS.length; i++) {
+    if (tokenKey(CUR_TOKENS[i].name) !== key) continue;
+    var el = $("tk-" + i);
+    if (!el) return;
+    var field = el.parentNode;
+    while (field && field.className.indexOf("field") === -1) field = field.parentNode;
+    (field || el).scrollIntoView({ behavior: "smooth", block: "center" });
+    try { el.focus(); } catch (e) {}
+    if (field) {
+      field.classList.add("field-flash");
+      setTimeout(function () { field.classList.remove("field-flash"); }, 1400);
+    }
+    return;
+  }
+}
+
+function tokenMapHtml(programId) {
+  if (programId !== 1352) return "";
+  return '' +
+    '<div class="tmap-head">Where each field lands</div>' +
+    '<p class="tmap-sub">Click a token to jump to its field.</p>' +
+
+    '<div class="tmap-envelope">' +
+      '<div class="tmap-envrow"><span>Subject</span>' + tmapChip("subject line") + "</div>" +
+      '<div class="tmap-envrow"><span>From</span>' + tmapChip("from name") + "</div>" +
+      '<div class="tmap-envrow"><span>Address</span>' + tmapChip("from address") + "</div>" +
+      '<div class="tmap-envrow"><span>Reply-to</span>' + tmapChip("reply address") + "</div>" +
+    "</div>" +
+
+    '<div class="tmap-email">' +
+      '<div class="tmap-emailhdr">OnSource.</div>' +
+      '<div class="tmap-hero"><span>Hero image</span><em>fixed in template</em></div>' +
+      '<div class="tmap-body">' +
+        '<div class="tmap-eyebrow">' + tmapChip("Eyebrow") + "</div>" +
+        '<div class="tmap-h2">' + tmapChip("Headline") + "</div>" +
+        '<div class="tmap-copy">' + tmapChip("Intro Copy") + "</div>" +
+        '<div class="tmap-stats">' +
+          '<div class="tmap-stat">' + tmapChip("Stat One", "big") + tmapChip("Stat One Desc") + "</div>" +
+          '<div class="tmap-stat">' + tmapChip("Stat Two", "big") + tmapChip("Stat Two Desc") + "</div>" +
+        "</div>" +
+        '<div class="tmap-copy">' + tmapChip("Main Copy") + "</div>" +
+        '<div class="tmap-btn">' + tmapChip("CTA") + "</div>" +
+        '<div class="tmap-linknote">links to ' + tmapChip("CTA Link") + "</div>" +
+      "</div>" +
+      '<div class="tmap-strip"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="tmap-footer">Footer, contact and legal block &mdash; fixed in template</div>' +
+    "</div>";
+}
+
+function renderTokenMap() {
+  var el = $("token-map");
+  var html = CUR_TPL ? tokenMapHtml(CUR_TPL.marketo_program_id) : "";
+  el.innerHTML = html;
+  el.classList.toggle("hidden", !html);
+  $("main").classList.toggle("wide", !!html);
 }
 
 // token type -> input control

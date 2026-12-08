@@ -66,6 +66,28 @@ the token half alone would make things worse, so do both halves together:
 3. **Preheader.** Set the email's preheader field to `{{my.Preheader}}` and add
    the token, so sends get inbox preview text instead of none.
 
+## Token map (the diagram beside the form)
+
+`tokenMapHtml()` in `js/app.js` draws a miniature of the finished email next to
+the builder form, with each token shown as a `{{my.Name}}` chip in the place it
+actually lands. Clicking a chip scrolls to that field and flashes it.
+
+It is **keyed by Marketo program id** and deliberately renders nothing for
+programs it has not been drawn for — a map is a hand-made mirror of one
+specific email's layout, so a generic one would lie. Only 1352 has one today;
+`#main` gets the `wide` class and the two-column grid only while a map is
+showing, so the other templates keep the original single-column form. Below
+1040px the map stacks under the form instead.
+
+To add a map for another template: add a branch to `tokenMapHtml()` returning
+that email's layout, built from `tmapChip("<exact token name>")`. Chip labels
+are escaped and the click handler only ever receives the normalized key
+(`[a-z0-9]`), so token names cannot break out of the markup.
+
+Parts of the email that are **not** token-driven are drawn greyed and labelled
+"fixed in template" (the hero image, the footer/legal block) — that is the
+quickest way for someone to see what the form cannot change.
+
 ## Form field order
 
 Marketo returns My Tokens alphabetically and sets no author order (`sortOrder`
